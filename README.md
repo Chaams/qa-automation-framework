@@ -1,22 +1,31 @@
 # qa-automation-framework
 
-Framework de **QA Automation** complet, pensé comme un lead : E2E (Playwright + Page Object Model, 3 navigateurs),
-tests de contrat API, test d'un flux **Kafka**, tests de charge **k6** avec seuils, et pipeline **GitHub Actions**.
+Test automation framework with its own system under test: a small shop (REST API + UI) and an invoice service.
+No public demo site, so results do not depend on someone else's uptime.
+
+| Layer | What is checked |
+|---|---|
+| `tests/e2e` | Login, checkout, stock, WCAG A/AA (axe) on Chromium, Firefox and WebKit, with a Page Object |
+| `tests/api` | JSON Schema contracts, boundary values, malformed input |
+| `tests/security` | Authentication, IDOR, mass assignment |
+| `tests/kafka` | Order → invoice, duplicate events (idempotency), dead-letter topic |
+| `perf` | k6 thresholds on order creation (P95 < 200 ms, P99 < 500 ms, errors < 1 %) |
+
+Each test title carries its requirement (`[REQ-CHECKOUT]`), and the run writes `results/junit.xml`.
 
 ```bash
 npm install && npx playwright install
-npm test                    # E2E + API (cible : saucedemo.com et jsonplaceholder, sites publics de démo)
-k6 run perf/load.k6.js      # charge, avec seuils p95 < 500 ms
-docker compose up -d && npm run test:kafka   # flux événementiel (nécessite Docker)
+npm test                 # API, security and UI (starts the shop itself)
+npm run test:smoke       # fast subset
+
+docker compose up -d     # Kafka flow
+npm run invoice-service  # in a second terminal
+npm run test:kafka
+
+npm run app              # load test, with k6 in a second terminal
+k6 run perf/load.k6.js
 ```
 
-| Dossier | Contenu |
-|---|---|
-| `pages/` | Page Objects (`LoginPage`, `CartPage`) |
-| `tests/e2e` | Parcours utilisateur |
-| `tests/api` | Contrats REST (statuts, schéma, création) |
-| `tests/kafka` | Test « commande créée → facture émise » |
-| `perf/` | Script k6 + seuils |
-| `.github/workflows/ci.yml` | Pipeline : E2E/API puis performance |
-
-> Adaptez `baseURL` (variable `BASE_URL`) et l'API cible à votre propre application.
+## Known limits
+- The accessibility test is skipped on Firefox: axe-core crashes the Playwright Firefox page. Chromium and WebKit cover it.
+- The shop and the invoice service keep their state in memory; they exist to be tested, not deployed.
